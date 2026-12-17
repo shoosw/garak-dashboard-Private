@@ -58,6 +58,12 @@ jobs:
             git show "FETCH_HEAD:자동갱신_기록.txt" > out/자동갱신_기록.txt 2>/dev/null || true
           fi
 
+      # 월별 시트를 매일 자료로 채우려고 config/favorites.json 의 dailyFrom 부터 지난 자료를 조금씩 받아 둡니다.
+      - name: 지난 자료 채우기
+        continue-on-error: true
+        timeout-minutes: 15
+        run: node --no-warnings scripts/backfill-cache.mjs
+
       - name: 엑셀·공유 자료 만들기
         run: node --no-warnings scripts/export-favorites.mjs
 
