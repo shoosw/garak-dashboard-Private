@@ -1,0 +1,19 @@
+# 설치/빌드 결과물
+node_modules/
+.next/
+.cache/
+
+# 인증키가 든 파일 (.env.example은 빈 양식이라 올림)
+.env
+.env.*
+!.env.example
+
+# 자료 캐시·즐겨찾기, 엑셀 결과물
+data/
+엑셀/
+
+# 로그
+*.log
+npm-debug.log*
+
+.DS_Store
