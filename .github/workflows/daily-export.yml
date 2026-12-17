@@ -1,0 +1,92 @@
+# 매일 아침 즐겨찾기 경락가 엑셀과 공유 페이지 자료를 만들어 daily-output 브랜치에 올립니다.
+# PC가 꺼져 있어도 GitHub 서버에서 돌아갑니다.
+#  - 인증키: 저장소 Settings → Secrets and variables → Actions 의 DATA_GO_KR_KEY
+#  - 즐겨찾기 목록: config/favorites.json (품목을 바꾸려면 이 파일을 고치면 됨)
+#  - 결과: daily-output 브랜치의 즐겨찾기_경락가.xlsx, share-data.json, 자동갱신_기록.txt
+name: 매일 즐겨찾기 엑셀 만들기
+
+on:
+  schedule:
+    # 06:20 한국 시간 (UTC 21:20). GitHub 예약 실행은 몇 분~수십 분 늦을 수 있어 7시보다 넉넉히 앞당김
+    - cron: '20 21 * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-export
+  cancel-in-progress: false
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      TZ: Asia/Seoul
+      DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+      FAVORITES_FILE: ${{ github.workspace }}/config/favorites.json
+      EXPORT_DIR: ${{ github.workspace }}/out
+      SHARE_FILE: ${{ github.workspace }}/out/share-data.json
+    steps:
+      - name: 인증키 확인
+        run: |
+          if [ -z "$DATA_GO_KR_KEY" ]; then
+            echo "::error::DATA_GO_KR_KEY 비밀값이 없습니다. 저장소 Settings → Secrets and variables → Actions 에서 넣어 주세요."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # 지난 날짜 자료(.cache/garak)를 실행 사이에 이어서 씁니다. 없으면 API에서 다시 받습니다.
+      - name: 지난 자료 불러오기
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/garak
+          key: garak-cache-${{ github.run_id }}
+          restore-keys: garak-cache-
+
+      # 이전 실행 기록(자동갱신_기록.txt)을 이어 붙이려고 daily-output 브랜치에서 가져옵니다.
+      - name: 이전 기록 가져오기
+        run: |
+          mkdir -p out
+          if git fetch --depth 1 origin daily-output 2>/dev/null; then
+            git show "FETCH_HEAD:자동갱신_기록.txt" > out/자동갱신_기록.txt 2>/dev/null || true
+          fi
+
+      - name: 엑셀·공유 자료 만들기
+        run: node --no-warnings scripts/export-favorites.mjs
+
+      - name: 실제 자료인지 확인
+        run: |
+          node -e '
+            const s = require(process.env.SHARE_FILE);
+            if (!s.live) { console.error("샘플 데이터로 만들어져서 올리지 않습니다."); process.exit(1); }
+            if (!s.items || !s.items.length) { console.error("품목 자료가 비어 있어서 올리지 않습니다."); process.exit(1); }
+            console.log(`${s.generatedAt} · ${s.marketName} · ${s.items.length}개 품목 · ${s.since}~${s.until}`);
+          '
+
+      - name: 지난 자료 저장
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/garak
+          key: garak-cache-${{ github.run_id }}
+
+      # daily-output 브랜치는 매일 최신 결과 한 벌만 둡니다 (엑셀이 쌓여 저장소가 커지지 않게).
+      - name: daily-output 브랜치에 올리기
+        run: |
+          cd out
+          tail -n 400 자동갱신_기록.txt > log.tmp && mv log.tmp 자동갱신_기록.txt
+          ls -la
+          git init -q -b daily-output
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "매일 엑셀 갱신 $(date '+%Y-%m-%d %H:%M') KST"
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          git push -f origin daily-output

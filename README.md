@@ -107,6 +107,15 @@ npm run dev
 - 끄려면 **`scripts\daily-remove.bat`** 을 더블클릭합니다.
 - 직접 한 번 실행하려면 검은 창에서 `npm run export`
 
+### PC가 꺼져 있어도 매일 갱신 (GitHub 자동 실행)
+
+`.github/workflows/daily-export.yml` 이 매일 06:20(한국 시간)쯤 GitHub 서버에서 엑셀과 공유 페이지 자료를 만들어
+이 저장소의 **`daily-output`** 브랜치에 올립니다 (`즐겨찾기_경락가.xlsx`, `share-data.json`, `자동갱신_기록.txt`).
+
+- 인증키는 저장소 **Settings → Secrets and variables → Actions** 의 `DATA_GO_KR_KEY` 에 넣습니다. 파일에는 넣지 않습니다.
+- 즐겨찾기 목록은 **`config/favorites.json`** 을 씁니다. PC 대시보드에서 바꾼 즐겨찾기(`data\favorites.json`)는 여기에 자동으로 옮겨지지 않으니, 품목을 바꾸면 이 파일도 고쳐 주세요.
+- 바로 한 번 돌리려면 GitHub 저장소의 **Actions → 매일 즐겨찾기 엑셀 만들기 → Run workflow**.
+
 ---
 
 ## PC를 켜면 대시보드 자동 실행
