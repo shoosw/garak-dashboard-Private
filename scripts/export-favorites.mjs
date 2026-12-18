@@ -23,8 +23,8 @@ try {
   } catch {}
 }
 
-const { buildFavoritesWorkbook, saveWorkbook, saveShareData, EXPORT_DIR } = await import('../lib/exportFavorites.js');
-const { apiStats } = await import('../lib/garak.js');
+const { buildFavoritesWorkbook, saveWorkbook, saveShareData, readFavorites, EXPORT_DIR } = await import('../lib/exportFavorites.js');
+const { apiStats, fetchDay, hasKey } = await import('../lib/garak.js');
 
 // STRICT_FETCH=1 (GitHub 자동 실행): 자료를 받다가 오류가 난 날이 있으면 빈 날로 넘기지 않고 실패로 끝냅니다.
 // 그래야 최근 거래일이 빠진 엑셀로 이전 결과를 덮어쓰지 않습니다. (자료가 없다는 응답은 오류로 보지 않음)
@@ -42,6 +42,21 @@ function log(msg) {
 }
 
 try {
+  // 최근 4일(오늘 제외, 일요일 제외) 중 거래 자료가 하루도 없으면, API가 빈 결과를 준 것으로 보고 저장하지 않습니다.
+  // (설·추석 연휴에는 이 검사로 실패할 수 있는데, 그때는 전날 엑셀이 그대로 남습니다)
+  if (STRICT && hasKey()) {
+    const ymd = (n) => new Date(Date.now() + 9 * 3600000 - n * 86400000).toISOString().slice(0, 10);
+    const recent = [1, 2, 3, 4].map(ymd).filter((d) => new Date(`${d}T00:00:00Z`).getUTCDay() !== 0);
+    const counts = [];
+    for (const d of recent) counts.push([d, (await fetchDay((await readFavorites()).market, d).catch(() => [])).length]);
+    if (!counts.some(([, n]) => n > 0)) {
+      throw new Error(
+        apiStats.errors.length
+          ? `최근 거래일(${recent.slice().reverse().join(', ')}) 자료를 받지 못해 저장하지 않았습니다. API 호출 ${apiStats.calls}번. 오류: ${apiStats.errors[0].message}`
+          : `최근 거래일(${recent.slice().reverse().join(', ')}) 자료가 모두 비어 있어 저장하지 않았습니다. API가 빈 결과를 돌려준 것으로 보입니다. API 호출 ${apiStats.calls}번.`
+      );
+    }
+  }
   const { buffer, info, share } = await buildFavoritesWorkbook();
   const errs = apiStats.errors.filter((e) => !NO_DATA.test(e.message));
   if (STRICT && errs.length) {

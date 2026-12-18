@@ -60,10 +60,17 @@ function log(msg) {
 
 let done = 0;
 let stop = '';
+let emptyRun = 0;
 for (const d of todo.slice(0, max)) {
   try {
-    await fetchDay(market, d);
+    const rows = await fetchDay(market, d);
     done += 1;
+    // 평일이 3일 연속 비어 있으면 API가 빈 결과를 주는 중일 수 있어 멈춥니다 (빈 평일은 저장하지 않음)
+    emptyRun = rows.length ? 0 : emptyRun + 1;
+    if (emptyRun >= 3) {
+      stop = ` · ${d}까지 3일 연속 빈 결과라 멈춤`;
+      break;
+    }
   } catch (e) {
     stop = ` · ${d}에서 멈춤: ${String(e.message || e).slice(0, 200)}`;
     break;
