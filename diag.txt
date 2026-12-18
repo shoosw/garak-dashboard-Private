@@ -1,0 +1,11 @@
+key length 64, now 2026-12-18T22:29:03.036Z
+runner ip | HTTP 200 | 121ms | { "ip": "48.217.181.73", "city": "Dulles Town Center", "region": "Virginia", "country": "US", "loc": "39.0376,-77.4158", "org": "AS8075 Microsoft Co
+www.data.go.kr | HTTP 200 | 3115ms |  <!DOCTYPE html> <html lang="ko"> <head> <meta charset="UTF-8"> <!-- 로봇 차단 --> <meta name="robots" content="noindex, nofollow"> <meta 
+apis no key | HTTP 403 | 1013ms | { "OpenAPI_ServiceResponse": { "cmmMsgHeader": { "errMsg": "SERVICE_KEY_IS_NOT_REGISTERED_ERROR", "returnAuthMsg": "등록되지 않은 서비스키", "retu
+apis other api no key | HTTP 400 | 778ms | <?xml version="1.0" encoding="UTF-8"?> <OpenAPI_ServiceResponse> <cmmMsgHeader> <errMsg>NO_OPENAPI_SERVICE_ERROR</errMsg> <returnAuthMsg>해당 오픈API 서비스가 없거나 폐
+2026-12-16 110001 | ERROR AbortError This operation was aborted  | 15002ms
+2026-12-18 110001 | ERROR AbortError This operation was aborted  | 15001ms
+2026-11-03 110001 | ERROR AbortError This operation was aborted  | 15001ms
+cache files 259, empty 29, first 2023-01-03.json, last 2026-12-14.json
+last 15: 11-29:2 11-30:132443 12-01:122176 12-02:118696 12-03:127018 12-04:128692 12-05:114806 12-06:2 12-07:117348 12-08:113736 12-09:119789 12-10:117128 12-11:123922 12-12:7250 12-14:133593
+empty (last 30): 2023-01-24 2024-01-02 2024-09-17 2024-09-18 2024-09-19 2025-10-07 2025-10-08 2026-02-17 2026-02-18 2026-02-19 2026-10-22 2026-10-23 2026-10-24 2026-10-26 2026-10-28 2026-10-29 2026-10-30 2026-10-31 2026-11-02 2026-11-04 2026-11-05 2026-11-06 2026-11-07 2026-11-09 2026-11-10 2026-11-15 2026-11-22 2026-11-29 2026-12-06
