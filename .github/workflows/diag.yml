@@ -1,0 +1,30 @@
+name: 점검 (임시)
+on:
+  push:
+    branches: [diag]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/cache/restore@v4
+        with:
+          path: .cache/garak
+          key: garak-cache-none-${{ github.run_id }}
+          restore-keys: garak-cache-
+      - run: node diag/probe.mjs
+      - name: 결과 올리기
+        if: always()
+        run: |
+          mkdir r && cp diag.txt r/ 2>/dev/null || echo "no diag" > r/diag.txt
+          cd r && git init -q -b diag-output && git config user.name bot && git config user.email bot@users.noreply.github.com
+          git add -A && git commit -q -m "diag $(date -u +%FT%TZ)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" diag-output
