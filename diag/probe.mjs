@@ -33,7 +33,7 @@ await head('runner ip', 'https://ipinfo.io/json');
 await head('www.data.go.kr', 'https://www.data.go.kr/');
 await head('apis no key', `${URL0}?serviceKey=x&pageNo=1&numOfRows=1&returnType=json`);
 await head('apis other api no key', 'https://apis.data.go.kr/B552845/katRealTime/trades?serviceKey=x');
-for (const d of ['2026-12-16', '2026-12-18']) {
+for (const d of ['2026-12-16', '2026-12-18', '2026-11-03']) {
   await probe(`${d} 110001`, { 'cond[trd_clcln_ymd::EQ]': d, 'cond[whsl_mrkt_cd::EQ]': '110001' });
 }
 // 저장된 자료(.cache) 상태
