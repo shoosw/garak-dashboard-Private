@@ -8,7 +8,7 @@ async function probe(label, cond, rows = 5) {
   const params = new URLSearchParams({ serviceKey: KEY, pageNo: '1', numOfRows: String(rows), returnType: 'json', ...cond });
   const t = Date.now();
   const ac = new AbortController();
-  const timer = setTimeout(() => ac.abort(), 30000);
+  const timer = setTimeout(() => ac.abort(), 15000);
   try {
     const res = await fetch(`${URL0}?${params}`, { signal: ac.signal });
     const text = await res.text();
@@ -24,13 +24,18 @@ async function probe(label, cond, rows = 5) {
   } finally { clearTimeout(timer); }
 }
 p(`key length ${KEY.trim().length}, now ${new Date().toISOString()}`);
-for (const d of ['2026-12-10', '2026-12-11', '2026-12-12', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-11-10', '2026-06-02', '2025-12-02']) {
+async function head(label, url) {
+  const t = Date.now(); const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 15000);
+  try { const r = await fetch(url, { signal: ac.signal }); const x = await r.text(); p(`${label} | HTTP ${r.status} | ${Date.now() - t}ms | ${x.slice(0, 160).replace(/\s+/g, ' ')}`); }
+  catch (e) { p(`${label} | ERROR ${e.name} ${e.cause?.code || ''} | ${Date.now() - t}ms`); } finally { clearTimeout(tm); }
+}
+await head('runner ip', 'https://ipinfo.io/json');
+await head('www.data.go.kr', 'https://www.data.go.kr/');
+await head('apis no key', `${URL0}?serviceKey=x&pageNo=1&numOfRows=1&returnType=json`);
+await head('apis other api no key', 'https://apis.data.go.kr/B552845/katRealTime/trades?serviceKey=x');
+for (const d of ['2026-12-16', '2026-12-18']) {
   await probe(`${d} 110001`, { 'cond[trd_clcln_ymd::EQ]': d, 'cond[whsl_mrkt_cd::EQ]': '110001' });
 }
-await probe('2026-12-16 no market', { 'cond[trd_clcln_ymd::EQ]': '2026-12-16' });
-await probe('2026-12-16 compact date', { 'cond[trd_clcln_ymd::EQ]': '20261216', 'cond[whsl_mrkt_cd::EQ]': '110001' });
-await probe('no cond', {});
-await probe('2026-12-16 GTE', { 'cond[trd_clcln_ymd::GTE]': '2026-12-15', 'cond[whsl_mrkt_cd::EQ]': '110001' });
 // 저장된 자료(.cache) 상태
 try {
   const dir = '.cache/garak/110001';
