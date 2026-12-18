@@ -3,12 +3,15 @@
 #  - 인증키: 저장소 Settings → Secrets and variables → Actions 의 DATA_GO_KR_KEY
 #  - 즐겨찾기 목록: config/favorites.json (품목을 바꾸려면 이 파일을 고치면 됨)
 #  - 결과: daily-output 브랜치의 즐겨찾기_경락가.xlsx, share-data.json, 자동갱신_기록.txt
+#  - 자료를 다 받지 못하면 엑셀·공유 자료는 전날 것을 그대로 두고, 기록 파일에만 실패 이유를 남깁니다.
 name: 매일 즐겨찾기 엑셀 만들기
 
 on:
   schedule:
-    # 06:20 한국 시간 (UTC 21:20). GitHub 예약 실행은 몇 분~수십 분 늦을 수 있어 7시보다 넉넉히 앞당김
-    - cron: '20 21 * * *'
+    # GitHub 예약 실행은 30분 넘게 늦어질 때가 있어 7시보다 넉넉히 앞당겨 두 번 둡니다.
+    # 05:40 한국 시간에 한 번, 06:25에 한 번 더 (앞에서 이미 오늘 결과를 올렸으면 두 번째는 건너뜀)
+    - cron: '40 20 * * *'
+    - cron: '25 21 * * *'
   workflow_dispatch: {}
 
 permissions:
@@ -28,6 +31,7 @@ jobs:
       FAVORITES_FILE: ${{ github.workspace }}/config/favorites.json
       EXPORT_DIR: ${{ github.workspace }}/out
       SHARE_FILE: ${{ github.workspace }}/out/share-data.json
+      STRICT_FETCH: '1'
     steps:
       - name: 인증키 확인
         run: |
@@ -38,53 +42,88 @@ jobs:
 
       - uses: actions/checkout@v4
 
+      # 전날 결과(prev/)를 가져옵니다. 기록 파일은 이어 붙이고, 실패하면 전날 엑셀을 그대로 둡니다.
+      - name: 전날 결과 가져오기
+        id: prev
+        run: |
+          mkdir -p out prev
+          if git fetch --depth 1 origin daily-output 2>/dev/null; then
+            git archive FETCH_HEAD | tar -x -C prev
+            cp prev/자동갱신_기록.txt out/ 2>/dev/null || true
+          fi
+          skip=false
+          if [ "${{ github.event_name }}" = "schedule" ] && [ -f prev/share-data.json ]; then
+            if node -e 'const s=require("./prev/share-data.json");process.exit(String(s.generatedAt||"").startsWith(process.argv[1])?0:1)' "$(date +%F)"; then
+              skip=true
+              echo "오늘 결과가 이미 있어 건너뜁니다."
+            fi
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-node@v4
+        if: steps.prev.outputs.skip != 'true'
         with:
           node-version: '22'
 
       # 지난 날짜 자료(.cache/garak)를 실행 사이에 이어서 씁니다. 없으면 API에서 다시 받습니다.
       - name: 지난 자료 불러오기
+        if: steps.prev.outputs.skip != 'true'
         uses: actions/cache/restore@v4
         with:
           path: .cache/garak
           key: garak-cache-${{ github.run_id }}
           restore-keys: garak-cache-
 
-      # 이전 실행 기록(자동갱신_기록.txt)을 이어 붙이려고 daily-output 브랜치에서 가져옵니다.
-      - name: 이전 기록 가져오기
-        run: |
-          mkdir -p out
-          if git fetch --depth 1 origin daily-output 2>/dev/null; then
-            git show "FETCH_HEAD:자동갱신_기록.txt" > out/자동갱신_기록.txt 2>/dev/null || true
-          fi
+      - name: 엑셀·공유 자료 만들기
+        id: export
+        if: steps.prev.outputs.skip != 'true'
+        run: node --no-warnings scripts/export-favorites.mjs
 
-      # 월별 시트를 매일 자료로 채우려고 config/favorites.json 의 dailyFrom 부터 지난 자료를 조금씩 받아 둡니다.
+      - name: 결과 확인 (실제 자료, 전날보다 최근 날짜가 줄지 않았는지)
+        id: check
+        if: steps.prev.outputs.skip != 'true'
+        run: |
+          node -e '
+            const fs = require("fs");
+            const s = require(process.env.SHARE_FILE);
+            const last = (d) => (d.items || []).map((x) => x.latest && x.latest.date).filter(Boolean).sort().at(-1) || "";
+            const fail = (m) => { console.error(m); fs.appendFileSync(process.env.EXPORT_DIR + "/자동갱신_기록.txt", `[${s.generatedAt}] 올리지 않음: ${m}\r\n`); process.exit(1); };
+            if (!s.live) fail("샘플 데이터로 만들어졌습니다.");
+            if (!s.items || !s.items.length) fail("품목 자료가 비어 있습니다.");
+            let prevLast = "";
+            try { prevLast = last(require("./prev/share-data.json")); } catch {}
+            const nowLast = last(s);
+            if (prevLast && nowLast < prevLast) fail(`최근 거래일이 전날 결과(${prevLast})보다 앞섭니다(${nowLast}).`);
+            console.log(`${s.generatedAt} · ${s.marketName} · ${s.items.length}개 품목 · 최근 거래일 ${nowLast}`);
+          '
+
+      # 월별 시트를 매일 자료로 채우려고 dailyFrom 부터 지난 자료를 조금씩 받아 둡니다.
+      # 엑셀을 다 만든 뒤에 돌아서, 호출 한도나 오류가 그날 엑셀에 영향을 주지 않습니다.
       - name: 지난 자료 채우기
+        if: steps.prev.outputs.skip != 'true' && success()
         continue-on-error: true
         timeout-minutes: 15
         run: node --no-warnings scripts/backfill-cache.mjs
 
-      - name: 엑셀·공유 자료 만들기
-        run: node --no-warnings scripts/export-favorites.mjs
-
-      - name: 실제 자료인지 확인
-        run: |
-          node -e '
-            const s = require(process.env.SHARE_FILE);
-            if (!s.live) { console.error("샘플 데이터로 만들어져서 올리지 않습니다."); process.exit(1); }
-            if (!s.items || !s.items.length) { console.error("품목 자료가 비어 있어서 올리지 않습니다."); process.exit(1); }
-            console.log(`${s.generatedAt} · ${s.marketName} · ${s.items.length}개 품목 · ${s.since}~${s.until}`);
-          '
-
       - name: 지난 자료 저장
-        if: always()
+        if: always() && steps.prev.outputs.skip != 'true'
         uses: actions/cache/save@v4
         with:
           path: .cache/garak
           key: garak-cache-${{ github.run_id }}
 
+      # 실패했으면 엑셀·공유 자료는 전날 것을 그대로 두고 기록 파일만 바꿉니다.
+      - name: 실패하면 전날 엑셀 유지
+        if: failure() && steps.prev.outcome == 'success' && steps.prev.outputs.skip != 'true'
+        run: |
+          [ -f out/자동갱신_기록.txt ] || echo "[$(date '+%Y-%m-%d %H:%M')] 실패 (자세한 이유는 GitHub Actions 기록)" > out/자동갱신_기록.txt
+          for f in 즐겨찾기_경락가.xlsx share-data.json; do
+            if [ -f "prev/$f" ]; then cp "prev/$f" "out/$f"; else rm -f "out/$f"; fi
+          done
+
       # daily-output 브랜치는 매일 최신 결과 한 벌만 둡니다 (엑셀이 쌓여 저장소가 커지지 않게).
       - name: daily-output 브랜치에 올리기
+        if: always() && steps.prev.outcome == 'success' && steps.prev.outputs.skip != 'true'
         run: |
           cd out
           tail -n 400 자동갱신_기록.txt > log.tmp && mv log.tmp 자동갱신_기록.txt

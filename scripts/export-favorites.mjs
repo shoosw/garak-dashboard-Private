@@ -24,6 +24,12 @@ try {
 }
 
 const { buildFavoritesWorkbook, saveWorkbook, saveShareData, EXPORT_DIR } = await import('../lib/exportFavorites.js');
+const { apiStats } = await import('../lib/garak.js');
+
+// STRICT_FETCH=1 (GitHub 자동 실행): 자료를 받다가 오류가 난 날이 있으면 빈 날로 넘기지 않고 실패로 끝냅니다.
+// 그래야 최근 거래일이 빠진 엑셀로 이전 결과를 덮어쓰지 않습니다. (자료가 없다는 응답은 오류로 보지 않음)
+const STRICT = process.env.STRICT_FETCH === '1';
+const NO_DATA = /API 오류 0?3:|NODATA|NO_DATA/i;
 
 const stamp = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 16).replace('T', ' ');
 function log(msg) {
@@ -37,6 +43,13 @@ function log(msg) {
 
 try {
   const { buffer, info, share } = await buildFavoritesWorkbook();
+  const errs = apiStats.errors.filter((e) => !NO_DATA.test(e.message));
+  if (STRICT && errs.length) {
+    const days = [...new Set(errs.map((e) => e.date))].sort();
+    throw new Error(
+      `자료를 받지 못한 날이 ${days.length}일 있어 저장하지 않았습니다 (${days.slice(-5).join(', ')}). API 호출 ${apiStats.calls}번. 첫 오류: ${errs[0].message}`
+    );
+  }
   const saved = await saveWorkbook(buffer);
   try {
     await saveShareData(share);
@@ -45,6 +58,7 @@ try {
   }
   log(
     `완료: ${info.market} ${info.items}개 품목, ${info.since}~${info.until}, ${info.rows}줄${info.live ? '' : ' (샘플 데이터)'} → ${saved.file}` +
+      ` (API 호출 ${apiStats.calls}번)` +
       (saved.fallback ? '  ※ 기존 파일이 엑셀에서 열려 있어서 새 이름으로 저장했습니다.' : '')
   );
 } catch (e) {
