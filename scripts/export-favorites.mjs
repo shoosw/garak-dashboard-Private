@@ -71,9 +71,18 @@ try {
   } catch (e) {
     log(`공유용 자료 저장 실패: ${e.message || e}`);
   }
+  // 기록 기간 중 자료가 하나도 없는 평일(일요일 제외, 오늘 제외)을 기록에 남깁니다. 원본에 아직 없는 날일 수 있어 다음 실행에서 다시 받습니다.
+  const have = new Set(share.items.flatMap((x) => x.daily.map((d) => d[0])));
+  const missing = [];
+  for (let t = new Date(`${share.since}T00:00:00Z`).getTime(); ; t += 86400000) {
+    const d = new Date(t).toISOString().slice(0, 10);
+    if (d >= share.until) break;
+    if (new Date(t).getUTCDay() !== 0 && !have.has(d)) missing.push(d);
+  }
   log(
     `완료: ${info.market} ${info.items}개 품목, ${info.since}~${info.until}, ${info.rows}줄${info.live ? '' : ' (샘플 데이터)'} → ${saved.file}` +
       ` (API 호출 ${apiStats.calls}번)` +
+      (missing.length ? ` · 자료 없는 날: ${missing.slice(-10).join(', ')}` : '') +
       (saved.fallback ? '  ※ 기존 파일이 엑셀에서 열려 있어서 새 이름으로 저장했습니다.' : '')
   );
 } catch (e) {

@@ -76,7 +76,8 @@ jobs:
           key: garak-cache-${{ github.run_id }}
           restore-keys: garak-cache-
 
-      # 예전에 API가 잠시 빈 결과를 줬을 때 '거래 없는 날'로 저장된 평일 파일을 지웁니다 (다시 받게).
+      # 예전에 API가 잠시 빈 결과를 줬을 때 '거래 없는 날'로 저장된 평일 파일과,
+      # 최근 30일 안에 자료가 평소보다 크게 적게 저장된 날(덜 올라온 날)을 지웁니다 (다시 받게).
       - name: 잘못 저장된 빈 날 지우기
         if: steps.prev.outputs.skip != 'true'
         run: |
@@ -86,10 +87,17 @@ jobs:
             for (const m of fs.existsSync(root) ? fs.readdirSync(root) : []) {
               for (const f of fs.readdirSync(path.join(root, m))) {
                 const p = path.join(root, m, f);
-                if (/^\d{4}-\d{2}-\d{2}\.json$/.test(f) && fs.statSync(p).size <= 2 && new Date(f.slice(0, 10) + "T00:00:00Z").getUTCDay() !== 0) { fs.unlinkSync(p); n++; }
+                if (!/^\d{4}-\d{2}-\d{2}\.json$/.test(f)) continue;
+                const day = new Date(f.slice(0, 10) + "T00:00:00Z");
+                const age = (Date.now() + 9 * 3600000 - day.getTime()) / 86400000;
+                let rows = 0;
+                try { rows = JSON.parse(fs.readFileSync(p, "utf8")).length; } catch {}
+                const emptyWeekday = rows === 0 && day.getUTCDay() !== 0;
+                const thinRecent = rows > 0 && rows < 300 && age < 30;
+                if (emptyWeekday || thinRecent) { fs.unlinkSync(p); n++; console.log(`지움: ${m}/${f} (${rows}줄)`); }
               }
             }
-            console.log(`빈 평일 파일 ${n}개 지움`);
+            console.log(`다시 받을 날 ${n}개`);
           '
 
       - name: 엑셀·공유 자료 만들기
