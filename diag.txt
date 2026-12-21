@@ -1,0 +1,18 @@
+key length 64, now 2026-12-21T22:09:54.737Z
+runner ip | HTTP 200 | 228ms | { "ip": "20.64.107.29", "city": "San Antonio", "region": "Texas", "country": "US", "loc": "29.4241,-98.4936", "org": "AS8075 Microsoft Corporation",
+www.data.go.kr | HTTP 200 | 3033ms |  <!DOCTYPE html> <html lang="ko"> <head> <meta charset="UTF-8"> <!-- 로봇 차단 --> <meta name="robots" content="noindex, nofollow"> <meta 
+apis no key | HTTP 403 | 953ms | { "OpenAPI_ServiceResponse": { "cmmMsgHeader": { "errMsg": "SERVICE_KEY_IS_NOT_REGISTERED_ERROR", "returnAuthMsg": "등록되지 않은 서비스키", "retu
+apis other api no key | HTTP 400 | 870ms | <?xml version="1.0" encoding="UTF-8"?> <OpenAPI_ServiceResponse> <cmmMsgHeader> <errMsg>NO_OPENAPI_SERVICE_ERROR</errMsg> <returnAuthMsg>해당 오픈API 서비스가 없거나 폐
+2026-12-12 110001 | HTTP 200 | code 0 정상 | total 104 | items 5 | 185ms | first {"d":"2026-12-12","m":"110001","n":"애호박"} | keys response dataType,items,numOfRows,pageNo,totalCount
+2026-12-12 all markets | HTTP 200 | code 0 정상 | total 0 | items 0 | 192ms | first {} | keys response dataType,items,numOfRows,pageNo,totalCount
+2026-12-17 110001 | HTTP 200 | code 0 정상 | total 4321 | items 5 | 206ms | first {"d":"2026-12-17","m":"110001","n":"건대추"} | keys response dataType,items,numOfRows,pageNo,totalCount
+2026-12-17 all markets | HTTP 200 | code 0 정상 | total 0 | items 0 | 191ms | first {} | keys response dataType,items,numOfRows,pageNo,totalCount
+2026-12-18 110001 | HTTP 200 | code 0 정상 | total 0 | items 0 | 189ms | first {} | keys response dataType,items,numOfRows,pageNo,totalCount
+2026-12-18 all markets | HTTP 200 | code 0 정상 | total 0 | items 0 | 185ms | first {} | keys response dataType,items,numOfRows,pageNo,totalCount
+2026-12-19 110001 | HTTP 200 | code 0 정상 | total 0 | items 0 | 186ms | first {} | keys response dataType,items,numOfRows,pageNo,totalCount
+2026-12-19 all markets | HTTP 200 | code 0 정상 | total 0 | items 0 | 187ms | first {} | keys response dataType,items,numOfRows,pageNo,totalCount
+2026-12-21 110001 | HTTP 200 | code 0 정상 | total 4122 | items 5 | 196ms | first {"d":"2026-12-21","m":"110001","n":"두백"} | keys response dataType,items,numOfRows,pageNo,totalCount
+2026-12-21 all markets | HTTP 200 | code 0 정상 | total 0 | items 0 | 191ms | first {} | keys response dataType,items,numOfRows,pageNo,totalCount
+cache files 275, empty 4, first 2023-01-03.json, last 2026-12-17.json
+last 15: 12-02:118696 12-03:127018 12-04:128692 12-05:114806 12-06:2 12-07:117348 12-08:113736 12-09:119789 12-10:117128 12-11:123922 12-12:7250 12-14:133593 12-15:126432 12-16:129285 12-17:113818
+empty (last 30): 2026-11-15 2026-11-22 2026-11-29 2026-12-06
